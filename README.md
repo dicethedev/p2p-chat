@@ -20,21 +20,21 @@ A **fully-featured**, **production-ready** peer-to-peer chat application built i
 ### Network Protocol
 
 - Custom wire protocol with length-prefixed framing
-- Binary serialization with Bincode
-- TCP-based reliable transport
+- Binary serialization with Bincode - (**Why I use Bincode?**) I used Bincode because it serializes data into a tiny binary format rather than heavy text like JSON. In a P2P network where bandwidth is limited, this reduces packet size significantly and requires almost zero CPU overhead to parse, making the chat faster and more efficient.
+- TCP-based reliable transport - (**why?**) TCP streams don't respect message boundaries; packets can get stuck together or chopped up. I implemented a custom length-prefixed protocol to solve this. I send a 4-byte header indicating the size of the message, followed by the Bincode payload. This allows the receiver to efficiently slice the TCP stream into distinct messages with minimal overhead, unlike HTTP which adds unnecessary headers.
 - Message types: Chat, Join, Leave, Ping, Pong, PeerRequest, PeerResponse, Announce
 
 ### Security
 
-- Ed25519 public key cryptography
+- Ed25519 public key cryptography - (**why?**) I used `Ed25519` for identity and authentication. In a decentralized network, we can't rely on a server to verify passwords. Instead, every user has a Key Pair. The Public Key acts as their immutable User ID. I chose `Ed25519` specifically because it produces very small keys (32 bytes) and is computationally inexpensive, ensuring high performance and low latency on mobile devices compared to older standards like RSA.
 - Message signing and verification
 - Peer identity derived from public key hash
 - Protection against spoofing attacks
 
 ### Distributed Systems
 
-- Epidemic broadcast (gossip) algorithm
-- Configurable TTL to prevent message loops
+- Epidemic broadcast (gossip) algorithm - (**Why?**) I implemented an **Epidemic Gossip protocol** to handle message propagation and peer discovery. Since there is no central server to broadcast updates, nodes periodically exchange state with a random subset of connected peers. This ensures that information—like new messages or routing tables, spreads exponentially through the network (like a virus), guaranteeing eventual consistency and high fault tolerance even if nodes frequently join or leave
+- Configurable TTL to prevent message loops - (**why?**) - To prevent 'broadcast storms' where messages circulate endlessly in loops, I implemented a **Configurable Time-To-Live (TTL) mechanism**. Every message starts with a specific hop counter. Each node decrements this counter before relaying. Once it hits zero, the message is dropped. I made this configurable so the network can balance reach (high TTL) vs. efficiency (low TTL) depending on the current topology size.
 - Bloom filter-based deduplication
 - Automatic stale peer cleanup
 - Connection backoff and retry logic
